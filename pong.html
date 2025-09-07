@@ -1,0 +1,186 @@
+
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Ping Pong Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: white;
+      font-family: Arial, sans-serif;
+      flex-direction: column;
+    }
+    canvas {
+      background: #111;
+      display: none;
+    }
+    #menu, #tutorial {
+      text-align: center;
+    }
+    button, select {
+      font-size: 20px;
+      padding: 10px 20px;
+      margin: 10px;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      background: #00ccff;
+      color: black;
+      font-weight: bold;
+    }
+    button:hover, select:hover {
+      background: #0099cc;
+    }
+    #gameUI {
+      display: none;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Menu -->
+  <div id="menu">
+    <h1>🏓 Ping Pong Game</h1>
+    <p>Choose AI Difficulty:</p>
+    <select id="difficulty">
+      <option value="3">Easy</option>
+      <option value="5" selected>Medium</option>
+      <option value="8">Hard</option>
+    </select>
+    <br>
+    <button onclick="showTutorial()">Tutorial</button>
+    <button onclick="startGame()">Start Game</button>
+  </div>
+
+  <!-- Tutorial -->
+  <canvas id="tutorialCanvas" width="800" height="400" style="display:none;"></canvas>
+  <div id="tutorialButtons" style="display:none; text-align:center;">
+    <button onclick="backToMenu()">Back to Menu</button>
+  </div>
+
+  <!-- Game UI -->
+  <div id="gameUI">
+    <button onclick="goHome()">🏠 Home</button>
+    <button onclick="togglePause()" id="pauseBtn">⏸ Pause</button>
+  </div>
+
+  <!-- Game Canvas -->
+  <canvas id="pong" width="800" height="500"></canvas>
+
+  <script>
+    const canvas = document.getElementById("pong");
+    const ctx = canvas.getContext("2d");
+    const menu = document.getElementById("menu");
+    const gameUI = document.getElementById("gameUI");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const difficultySelect = document.getElementById("difficulty");
+
+    const tutorialCanvas = document.getElementById("tutorialCanvas");
+    const tctx = tutorialCanvas.getContext("2d");
+    const tutorialButtons = document.getElementById("tutorialButtons");
+
+    let gameRunning = false;
+    let paused = false;
+
+    // Ball and paddles for the game
+    const ball = { x: canvas.width/2, y: canvas.height/2, radius: 10, dx: 5, dy: 5 };
+    const paddleWidth = 10, paddleHeight = 100;
+    const leftPaddle = { x: 0, y: canvas.height/2 - paddleHeight/2, width: paddleWidth, height: paddleHeight, score: 0 };
+    const rightPaddle = { x: canvas.width - paddleWidth, y: canvas.height/2 - paddleHeight/2, width: paddleWidth, height: paddleHeight, dy: 5, score: 0 };
+
+    // Tutorial animation objects
+    const tBall = { x: 400, y: 200, radius: 10, dx: 3, dy: 3 };
+    const tLeft = { x: 100, y: 150, width: 10, height: 100, dy: 2 };
+    const tRight = { x: 690, y: 150, width: 10, height: 100, dy: 2 };
+
+    // Utility drawing functions
+    function drawRect(ctx, x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x,y,w,h); }
+    function drawCircle(ctx, x, y, r, color) { ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+    function drawText(ctx, text, x, y, size) { ctx.fillStyle="white"; ctx.font=size+"px Arial"; ctx.fillText(text,x,y); }
+
+    // Game functions
+    function resetBall() { ball.x=canvas.width/2; ball.y=canvas.height/2; ball.dx=-ball.dx; ball.dy=5*(Math.random()>0.5?1:-1); }
+
+    function drawGame() {
+      drawRect(ctx,0,0,canvas.width,canvas.height,"#111");
+      drawRect(ctx,leftPaddle.x,leftPaddle.y,leftPaddle.width,leftPaddle.height,"white");
+      drawRect(ctx,rightPaddle.x,rightPaddle.y,rightPaddle.width,rightPaddle.height,"white");
+      drawCircle(ctx,ball.x,ball.y,ball.radius,"red");
+      drawText(ctx,leftPaddle.score,canvas.width/4,50,40);
+      drawText(ctx,rightPaddle.score,3*canvas.width/4,50,40);
+      if(paused) drawText(ctx,"⏸ Paused",canvas.width/2-80,canvas.height/2,40);
+    }
+
+    function updateGame() {
+      if(paused) return;
+      ball.x+=ball.dx; ball.y+=ball.dy;
+      if(ball.y+ball.radius>canvas.height || ball.y-ball.radius<0) ball.dy*=-1;
+      if(ball.x-ball.radius<leftPaddle.x+leftPaddle.width && ball.y>leftPaddle.y && ball.y<leftPaddle.y+leftPaddle.height) ball.dx*=-1;
+      if(ball.x+ball.radius>rightPaddle.x && ball.y>rightPaddle.y && ball.y<rightPaddle.y+rightPaddle.height) ball.dx*=-1;
+      if(ball.x-ball.radius<0){ rightPaddle.score++; resetBall(); }
+      if(ball.x+ball.radius>canvas.width){ leftPaddle.score++; resetBall(); }
+      if(leftPaddle.score===5 || rightPaddle.score===5){ alert((leftPaddle.score===5?"You Win!":"AI Wins!")+" Game resets."); leftPaddle.score=0; rightPaddle.score=0; resetBall(); }
+
+      if(rightPaddle.y+rightPaddle.height/2<ball.y) rightPaddle.y+=rightPaddle.dy; else rightPaddle.y-=rightPaddle.dy;
+      if(leftPaddle.y<0) leftPaddle.y=0;
+      if(leftPaddle.y+leftPaddle.height>canvas.height) leftPaddle.y=canvas.height-leftPaddle.height;
+      if(rightPaddle.y<0) rightPaddle.y=0;
+      if(rightPaddle.y+rightPaddle.height>canvas.height) rightPaddle.y=canvas.height-rightPaddle.height;
+    }
+
+    document.addEventListener("keydown", e=>{ if(e.key==="ArrowUp") leftPaddle.y-=30; if(e.key==="ArrowDown") leftPaddle.y+=30; });
+
+    function gameLoop() { if(gameRunning){ updateGame(); drawGame(); } }
+    setInterval(gameLoop,1000/60);
+
+    function startGame() {
+      rightPaddle.dy=parseInt(document.getElementById("difficulty").value);
+      tutorialCanvas.style.display="none"; tutorialButtons.style.display="none";
+      menu.style.display="none"; canvas.style.display="block"; gameUI.style.display="block";
+      gameRunning=true; paused=false; pauseBtn.textContent="⏸ Pause";
+    }
+
+    function goHome() { gameRunning=false; canvas.style.display="none"; gameUI.style.display="none"; menu.style.display="block"; leftPaddle.score=0; rightPaddle.score=0; resetBall(); }
+
+    function togglePause() { paused=!paused; pauseBtn.textContent=paused?"▶ Resume":"⏸ Pause"; }
+
+    // Tutorial functions
+    function showTutorial() { menu.style.display="none"; tutorialCanvas.style.display="block"; tutorialButtons.style.display="block"; animateTutorial(); }
+
+    function backToMenu() { tutorialCanvas.style.display="none"; tutorialButtons.style.display="none"; menu.style.display="block"; }
+
+    function animateTutorial() {
+      tctx.clearRect(0,0, tutorialCanvas.width, tutorialCanvas.height);
+      // Draw paddles and ball
+      drawRect(tctx,tLeft.x,tLeft.y,tLeft.width,tLeft.height,"white");
+      drawRect(tctx,tRight.x,tRight.y,tRight.width,tRight.height,"white");
+      drawCircle(tctx,tBall.x,tBall.y,tBall.radius,"red");
+
+      // Animate ball
+      tBall.x+=tBall.dx; tBall.y+=tBall.dy;
+      if(tBall.y+tBall.radius>tutorialCanvas.height || tBall.y-tBall.radius<0) tBall.dy*=-1;
+      if(tBall.x-tBall.radius<tLeft.x+tLeft.width && tBall.y>tLeft.y && tBall.y<tLeft.y+tLeft.height) tBall.dx*=-1;
+      if(tBall.x+tBall.radius>tRight.x && tBall.y>tRight.y && tBall.y<tRight.y+tRight.height) tBall.dx*=-1;
+
+      // Animate paddles
+      tLeft.y += tLeft.dy; tRight.y += tRight.dy;
+      if(tLeft.y<0 || tLeft.y+tLeft.height>tutorialCanvas.height) tLeft.dy*=-1;
+      if(tRight.y<0 || tRight.y+tRight.height>tutorialCanvas.height) tRight.dy*=-1;
+
+      // Draw text instructions
+      drawText(tctx,"Player: Arrow Up/Down", 50, 30, 20);
+      drawText(tctx,"AI moves automatically", 550, 30, 20);
+      drawText(tctx,"Score: First to 5 wins", 300, 380, 20);
+
+      requestAnimationFrame(animateTutorial);
+    }
+  </script>
+</body>
+</html>
